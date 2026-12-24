@@ -48,7 +48,7 @@ async function readApiJson(response) {
   return data
 }
 
-function StudentProfileCard({ student, initials }) {
+function StudentProfileCard({ student, initials, studentName }) {
   return (
     <section className="student-profile-card" aria-labelledby="profile-title">
       <div className="profile-cover">
@@ -101,6 +101,7 @@ function App() {
   const [route, setRoute] = useState(window.location.pathname)
   const [activeSection, setActiveSection] = useState('dashboard')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const studentName = student?.fullName || student?.name || 'Student';
 
   function navigate(path) {
     if (window.location.pathname !== path) window.history.pushState({}, '', path)
@@ -214,7 +215,7 @@ function App() {
   }
 
   if (student && route === '/dashboard') {
-    const studentName = student.fullName || student.name || 'Student';
+    
     const initials = studentName
       .split(/\s+/)
       .filter(Boolean)
@@ -318,7 +319,7 @@ function App() {
 
           {activeSection === 'dashboard' && (
             <div className="profile-grid">
-              <StudentProfileCard student={student} initials={initials} />
+              <StudentProfileCard student={student} initials={initials} studentName={studentName} />
               <aside className="profile-overview" aria-label="Student information">
                 <button className="overview-card overview-link" type="button" onClick={() => setActiveSection('results')}>
                   <span className="overview-icon" aria-hidden="true">▧</span>

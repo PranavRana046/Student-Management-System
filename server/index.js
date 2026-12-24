@@ -57,7 +57,7 @@ app.post('/api/auth/login', loginLimiter, async (req, res, next) => {
     const normalizedIdentifier = identifier.trim()
     const student = await Student.findOne({
       $or: [
-        { enrollmentId: normalizedIdentifier },
+        { enrollment: normalizedIdentifier },
         { email: normalizedIdentifier.toLowerCase() },
       ],
     }).select('+passwordHash')
