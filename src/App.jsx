@@ -28,6 +28,10 @@ const demoResults = [
   { subject: 'Academic Writing', assessment: 'Essay 1', grade: 'A', status: 'Published' },
 ]
 
+function isDemoHistoryEntry() {
+  return window.location.pathname === '/dashboard' && window.history.state?.demo === true
+}
+
 async function readApiJson(response) {
   const body = await response.text()
   if (!body.trim()) {
@@ -93,22 +97,26 @@ function StudentProfileCard({ student, initials, studentName }) {
 function App() {
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(true)
-  const [student, setStudent] = useState(null)
-  const [isDemo, setIsDemo] = useState(false)
+  const [isDemo, setIsDemo] = useState(isDemoHistoryEntry)
+  const [student, setStudent] = useState(() => (isDemoHistoryEntry() ? demoStudent : null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [route, setRoute] = useState(() => (
     window.location.pathname === '/dashboard' ? '/dashboard' : '/login'
   ))
   const [restoringSession, setRestoringSession] = useState(() => (
-    window.location.pathname === '/dashboard'
+    window.location.pathname === '/dashboard' && !isDemoHistoryEntry()
   ))
   const [activeSection, setActiveSection] = useState('dashboard')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const studentName = student?.fullName || student?.name || 'Student';
 
-  function navigate(path) {
-    if (window.location.pathname !== path) window.history.pushState({}, '', path)
+  function navigate(path, { replace = false, demo = false } = {}) {
+    const state = demo ? { demo: true } : {}
+    if (window.location.pathname !== path || window.history.state?.demo !== demo) {
+      if (replace) window.history.replaceState(state, '', path)
+      else window.history.pushState(state, '', path)
+    }
     setRoute(path)
   }
 
@@ -123,6 +131,10 @@ function App() {
       const path = window.location.pathname
       const nextRoute = path === '/dashboard' ? '/dashboard' : '/login'
       if (path !== nextRoute) window.history.replaceState({}, '', nextRoute)
+      const demoEntry = nextRoute === '/dashboard' && window.history.state?.demo === true
+      setIsDemo(demoEntry)
+      setStudent(demoEntry ? demoStudent : null)
+      setRestoringSession(nextRoute === '/dashboard' && !demoEntry)
       setRoute(nextRoute)
     }
 
@@ -190,7 +202,7 @@ function App() {
       setRestoringSession(false)
       setIsDemo(false)
       setStudent(data.student)
-      navigate('/dashboard')
+      navigate('/dashboard', { replace: true })
     } catch (requestError) {
       setError(requestError instanceof Error
         ? requestError.message
@@ -205,7 +217,7 @@ function App() {
       setIsDemo(false)
       setStudent(null)
       setActiveSection('dashboard')
-      navigate('/login')
+      navigate('/login', { replace: true })
       return
     }
 
@@ -215,7 +227,7 @@ function App() {
       const response = await fetch('/api/auth/logout', { method: 'POST' })
       if (!response.ok) throw new Error('Could not sign out. Please try again.')
       setStudent(null)
-      navigate('/login')
+      navigate('/login', { replace: true })
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not sign out. Please try again.')
     } finally {
@@ -230,7 +242,7 @@ function App() {
     setIsDemo(true)
     setActiveSection('dashboard')
     setMobileMenuOpen(false)
-    navigate('/dashboard')
+    navigate('/dashboard', { demo: true })
   }
 
   if (restoringSession && route === '/dashboard' && !student) {
