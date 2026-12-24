@@ -1,4 +1,7 @@
 import 'dotenv/config'
+import dns from 'node:dns'
+
+dns.setServers(['8.8.8.8', '1.1.1.1'])
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import bcrypt from 'bcryptjs'
@@ -8,6 +11,7 @@ import rateLimit from 'express-rate-limit'
 import helmet from 'helmet'
 import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
+import { connectToDatabase } from './database.js'
 import Student from './models/Student.js'
 
 const app = express()
@@ -41,9 +45,9 @@ const loginLimiter = rateLimit({
 
 function studentDetails(student) {
   return {
-    enrollmentId: student.enrollment,
+    enrollmentId: student.enrollmentId,
     email: student.email,
-    fullName: student.name,
+    fullName: student.fullName,
   };
 }
 
@@ -57,7 +61,7 @@ app.post('/api/auth/login', loginLimiter, async (req, res, next) => {
     const normalizedIdentifier = identifier.trim()
     const student = await Student.findOne({
       $or: [
-        { enrollment: normalizedIdentifier },
+        { enrollmentId: normalizedIdentifier },
         { email: normalizedIdentifier.toLowerCase() },
       ],
     }).select('+passwordHash')
@@ -127,9 +131,8 @@ app.use((error, _req, res, _next) => {
   return res.status(500).json({ error: 'The server could not complete the request.' })
 })
 
-await mongoose.connect(process.env.MONGODB_URI, {
-  dbName: process.env.MONGODB_DATABASE || 'student_portal',
-})
+await connectToDatabase()
+console.log(`MongoDB connected to database "${mongoose.connection.name}" and collection "${Student.collection.collectionName}".`)
 
 app.listen(port, () => {
   console.log(`Student Portal API listening on http://localhost:${port}`)

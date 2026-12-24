@@ -2,6 +2,7 @@ import 'dotenv/config'
 import readline from 'node:readline/promises'
 import bcrypt from 'bcryptjs'
 import mongoose from 'mongoose'
+import { connectToDatabase } from '../server/database.js'
 import Student from '../server/models/Student.js'
 
 function ask(question) {
@@ -64,9 +65,7 @@ async function main() {
   if (password.length < 12) throw new Error('Use an initial password with at least 12 characters.')
   if (password !== confirmation) throw new Error('Passwords do not match.')
 
-  await mongoose.connect(process.env.MONGODB_URI, {
-    dbName: process.env.MONGODB_DATABASE || 'student_portal',
-  })
+  await connectToDatabase()
 
   const passwordHash = await bcrypt.hash(password, 12)
   const student = await Student.create({ fullName, enrollmentId, email, passwordHash })

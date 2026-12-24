@@ -5,7 +5,7 @@ The login page is backed by a Node/Express API and MongoDB. Students can sign in
 ## Run locally
 
 1. Install MongoDB locally or create a MongoDB Atlas database.
-2. Copy `.env.example` to `.env`. Set `MONGODB_URI` to your MongoDB connection string and replace `JWT_SECRET` with a random secret of at least 32 characters. Keep `.env` private and never commit it.
+2. Copy `.env.example` to `.env`. Set `MONGODB_URI` to your MongoDB connection string and replace `JWT_SECRET` with a random secret of at least 32 characters. If the URI includes a database name, the API and student creation command use it; otherwise they use `MONGODB_DATABASE` (default: `student_portal`). Keep `.env` private and never commit it.
 3. Install dependencies with `npm install`.
 4. Run `npm run dev` to start both the API and frontend together.
 

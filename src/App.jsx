@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 
 const studentSections = [
@@ -95,10 +95,14 @@ function App() {
   const [remember, setRemember] = useState(true)
   const [student, setStudent] = useState(null)
   const [isDemo, setIsDemo] = useState(false)
-  const demoModeRef = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [route, setRoute] = useState(window.location.pathname)
+  const [route, setRoute] = useState(() => (
+    window.location.pathname === '/dashboard' ? '/dashboard' : '/login'
+  ))
+  const [restoringSession, setRestoringSession] = useState(() => (
+    window.location.pathname === '/dashboard'
+  ))
   const [activeSection, setActiveSection] = useState('dashboard')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const studentName = student?.fullName || student?.name || 'Student';
@@ -109,8 +113,17 @@ function App() {
   }
 
   useEffect(() => {
+    const currentPath = window.location.pathname
+    const safePath = currentPath === '/dashboard' ? '/dashboard' : '/login'
+    if (currentPath !== safePath) {
+      window.history.replaceState({}, '', safePath)
+    }
+
     function handlePopState() {
-      setRoute(window.location.pathname)
+      const path = window.location.pathname
+      const nextRoute = path === '/dashboard' ? '/dashboard' : '/login'
+      if (path !== nextRoute) window.history.replaceState({}, '', nextRoute)
+      setRoute(nextRoute)
     }
 
     window.addEventListener('popstate', handlePopState)
@@ -118,37 +131,44 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (route !== '/dashboard' || student || isDemo) {
+      return
+    }
+
     const controller = new AbortController()
 
     async function restoreSession() {
       try {
         const response = await fetch('/api/auth/session', { signal: controller.signal })
-        if (demoModeRef.current) return
-        if (response.ok) {
-          const data = await readApiJson(response)
-          if (demoModeRef.current) return
-          setIsDemo(false)
-          setStudent(data.student)
-          navigate('/dashboard')
-        } else if (response.status !== 401) {
-          setError(`The sign-in API returned HTTP ${response.status}. Make sure \`npm run dev:api\` is running.`)
-          if (!demoModeRef.current && window.location.pathname === '/dashboard') navigate('/login')
-        } else if (!demoModeRef.current && window.location.pathname === '/dashboard') {
-          navigate('/login')
+        if (controller.signal.aborted) return
+
+        if (response.status === 401) {
+          setError('')
+          window.history.replaceState({}, '', '/login')
+          setRoute('/login')
+          return
         }
+
+        const data = await readApiJson(response)
+        if (controller.signal.aborted) return
+        setIsDemo(false)
+        setStudent(data.student)
       } catch (requestError) {
-        if (!controller.signal.aborted && !demoModeRef.current) {
+        if (!controller.signal.aborted) {
           setError(requestError instanceof Error
             ? requestError.message
-            : 'Could not connect to the sign-in API. Make sure `npm run dev:api` is running.')
-          if (window.location.pathname === '/dashboard') navigate('/login')
+            : 'Could not restore your sign-in session. Please try again.')
+          window.history.replaceState({}, '', '/login')
+          setRoute('/login')
         }
+      } finally {
+        if (!controller.signal.aborted) setRestoringSession(false)
       }
     }
 
     restoreSession()
     return () => controller.abort()
-  }, [])
+  }, [route, student, isDemo])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -167,7 +187,7 @@ function App() {
         }),
       })
       const data = await readApiJson(response)
-      demoModeRef.current = false
+      setRestoringSession(false)
       setIsDemo(false)
       setStudent(data.student)
       navigate('/dashboard')
@@ -182,7 +202,6 @@ function App() {
 
   async function handleLogout() {
     if (isDemo) {
-      demoModeRef.current = false
       setIsDemo(false)
       setStudent(null)
       setActiveSection('dashboard')
@@ -205,13 +224,22 @@ function App() {
   }
 
   function handleExploreDemo() {
-    demoModeRef.current = true
     setError('')
+    setRestoringSession(false)
     setStudent(demoStudent)
     setIsDemo(true)
     setActiveSection('dashboard')
     setMobileMenuOpen(false)
     navigate('/dashboard')
+  }
+
+  if (restoringSession && route === '/dashboard' && !student) {
+    return (
+      <main className="session-loading" role="status" aria-live="polite">
+        <span className="session-loading-indicator" aria-hidden="true" />
+        <p>Restoring your session…</p>
+      </main>
+    )
   }
 
   if (student && route === '/dashboard') {
@@ -343,7 +371,7 @@ function App() {
 
           {activeSection === 'profile' && (
             <div className="single-section">
-              <StudentProfileCard student={student} initials={initials} />
+              <StudentProfileCard student={student} initials={initials} studentName={studentName}/>
             </div>
           )}
 
