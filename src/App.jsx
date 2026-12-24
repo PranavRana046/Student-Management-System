@@ -56,14 +56,14 @@ function StudentProfileCard({ student, initials }) {
         <span className="cover-pattern pattern-two" />
       </div>
       <div className="profile-card-body">
-        <div className="profile-avatar" aria-label={`${student.fullName} profile picture`}>
+        <div className="profile-avatar" aria-label={`${studentName} profile picture`}>
           {initials}
           <span className="online-dot" aria-label="Active" />
         </div>
         <div className="profile-heading">
           <div>
             <p className="eyebrow">STUDENT PROFILE</p>
-            <h2 id="profile-title">{student.fullName}</h2>
+            <h2 id="profile-title">{studentName}</h2>
           </div>
         </div>
 
@@ -214,13 +214,14 @@ function App() {
   }
 
   if (student && route === '/dashboard') {
-    const initials = student.fullName
+    const studentName = student.fullName || student.name || 'Student';
+    const initials = studentName
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
       .map((name) => name[0])
       .join('')
-      .toUpperCase()
+      .toUpperCase();
     const activeLabel = studentSections.find((section) => section.id === activeSection)?.label || 'Dashboard'
 
     return (
@@ -248,7 +249,7 @@ function App() {
             className="sidebar-student"
             type="button"
             onClick={() => setActiveSection('profile')}
-            aria-label={`Open ${student.fullName}'s profile`}
+            aria-label={`Open ${studentName}'s profile`}
           >
             <span className="sidebar-student-avatar" aria-hidden="true">
               <svg viewBox="0 0 48 48" role="img">
@@ -259,7 +260,7 @@ function App() {
               </svg>
             </span>
             <span className="sidebar-student-copy">
-              <strong>{student.fullName}</strong>
+              <strong>{studentName}</strong>
               <small>{student.enrollmentId}</small>
             </span>
           </button>
@@ -292,14 +293,14 @@ function App() {
           <header className="profile-topbar">
             <div>
               <p className="eyebrow">{activeSection === 'dashboard' ? 'STUDENT DASHBOARD' : 'STUDENT PORTAL'}</p>
-              <h1>{activeSection === 'dashboard' ? `Welcome back, ${student.fullName.split(/\s+/)[0]}!` : activeLabel}</h1>
+              <h1>{activeSection === 'dashboard'? `Welcome back, ${(student.fullName || student.name || 'Student').split(/\s+/)[0]}!`: activeLabel}</h1>
             </div>
             <div className="topbar-profile">
               <button
                 className="topbar-avatar"
                 type="button"
                 onClick={() => setActiveSection('profile')}
-                aria-label={`Open ${student.fullName}'s profile`}
+                aria-label={`Open ${studentName}'s profile`}
               >
                 {initials}
               </button>

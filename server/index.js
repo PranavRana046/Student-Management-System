@@ -41,10 +41,10 @@ const loginLimiter = rateLimit({
 
 function studentDetails(student) {
   return {
-    enrollmentId: student.enrollmentId,
+    enrollmentId: student.enrollment,
     email: student.email,
-    fullName: student.fullName,
-  }
+    fullName: student.name,
+  };
 }
 
 app.post('/api/auth/login', loginLimiter, async (req, res, next) => {
