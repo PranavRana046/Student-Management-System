@@ -12,7 +12,16 @@ import helmet from 'helmet'
 import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import { connectToDatabase } from './database.js'
+import Faculty from './models/Faculty.js'
 import Student from './models/Student.js'
+import Subject from './models/Subject.js'
+import { requireAdministrator, requireSession } from './middleware/auth.js'
+import attendanceRoutes from './routes/attendance.js'
+import departmentRoutes from './routes/departments.js'
+import feeRoutes from './routes/fees.js'
+import resultRoutes from './routes/results.js'
+import subjectRoutes from './routes/subjects.js'
+import timetableRoutes from './routes/timetable.js'
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
@@ -34,6 +43,12 @@ app.disable('x-powered-by')
 app.use(helmet())
 app.use(express.json({ limit: '10kb' }))
 app.use(cookieParser())
+app.use('/api/attendance', attendanceRoutes)
+app.use('/api/results', resultRoutes)
+app.use('/api/fees', feeRoutes)
+app.use('/api/timetable', timetableRoutes)
+app.use('/api/subjects', subjectRoutes)
+app.use('/api/departments', departmentRoutes)
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -48,6 +63,10 @@ function studentDetails(student) {
     enrollmentId: student.enrollmentId,
     email: student.email,
     fullName: student.fullName,
+    role: student.role || 'student',
+    departmentId: student.departmentId?.toString() || null,
+    semester: student.semester ?? null,
+    division: student.division || 'A',
   };
 }
 
@@ -116,6 +135,49 @@ app.get('/api/auth/session', async (req, res, next) => {
 app.post('/api/auth/logout', (_req, res) => {
   res.clearCookie(sessionCookie, { httpOnly: true, secure: isProduction, sameSite: 'strict', path: '/' })
   return res.status(204).end()
+})
+
+app.get('/api/faculties', requireSession, requireAdministrator, async (_req, res, next) => {
+  try {
+    const faculties = await Faculty.find().sort({ facultyName: 1 }).select('facultyName email departmentId designation')
+    return res.json({
+      faculties: faculties.map((faculty) => ({
+        id: faculty.id,
+        facultyName: faculty.facultyName,
+        email: faculty.email,
+        departmentId: faculty.departmentId.toString(),
+        designation: faculty.designation,
+      })),
+    })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+app.post('/api/students/me/subjects/:subjectId', requireSession, async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.subjectId)) return res.status(400).json({ error: 'Invalid subject ID.' })
+    const subject = await Subject.findById(req.params.subjectId)
+    if (!subject) return res.status(404).json({ error: 'Subject not found.' })
+    if (
+      !req.student.departmentId
+      || !req.student.semester
+      || subject.departmentId.toString() !== req.student.departmentId.toString()
+      || subject.semester !== req.student.semester
+    ) {
+      return res.status(403).json({ error: 'This subject is not available for your department and semester.' })
+    }
+
+    const alreadyEnrolled = req.student.enrolledSubjects.some((id) => id.equals(subject._id))
+    const updatedStudent = await Student.findByIdAndUpdate(
+      req.student._id,
+      { $addToSet: { enrolledSubjects: subject._id } },
+      { new: true, runValidators: true },
+    )
+    return res.json({ enrolled: true, alreadyEnrolled, enrolledSubjects: updatedStudent.enrolledSubjects })
+  } catch (error) {
+    return next(error)
+  }
 })
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }))

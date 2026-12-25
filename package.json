@@ -8,6 +8,7 @@
     "dev:api": "node server/index.js",
     "dev:web": "vite --bypass-lock",
     "student:create": "node scripts/create-student.js",
+    "seed:academic-data": "node server/scripts/seedAcademicData.js",
     "build": "vite build",
     "lint": "oxlint",
     "start": "node server/index.js",
